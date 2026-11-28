@@ -18,6 +18,26 @@ necessary as root):
 
     make clean install
 
+To use the bundled autostart and key binding scripts, run this from the
+checkout as the user who will run dwm:
+
+    ln -sT "$PWD/.dwm" "$HOME/.dwm"
+
+dwm uses ${XDG_DATA_HOME:-$HOME/.local/share}/dwm if that directory exists,
+with $HOME/.dwm as the fallback. When updating an existing checkout, copy
+any desired changes from config.def.h into config.h before rebuilding.
+make creates config.h from config.def.h when config.h is missing.
+
+For per-machine settings, create local.sh next to autostart.sh. It is
+sourced before the other startup scripts and is ignored by Git.
+
+    DWM_WALLPAPER_DIR="$HOME/Pictures/Wallpapers"
+    DWM_DISABLE_TOUCHPAD=1
+
+The default wallpaper directory is $HOME/picture/background. Set
+DWM_DISABLE_TOUCHPAD=1 on machines where the touchpad should be disabled
+at login. Machine-specific xrandr commands can also go in local.sh.
+
 
 Running dwm
 -----------

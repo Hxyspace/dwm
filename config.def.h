@@ -1,40 +1,42 @@
+#include <X11/XF86keysym.h>
 /* See LICENSE file for copyright and license details. */
 
 /* appearance */
 static const unsigned int borderpx  = 1;        /* border pixel of windows */
 static const unsigned int snap      = 32;       /* snap pixel */
-static const unsigned int gappih    = 10;       /* horiz inner gap between windows */
-static const unsigned int gappiv    = 10;       /* vert inner gap between windows */
-static const unsigned int gappoh    = 10;       /* horiz outer gap between windows and screen edge */
-static const unsigned int gappov    = 10;       /* vert outer gap between windows and screen edge */
+static const unsigned int gappih    = 5;       /* horiz inner gap between windows */
+static const unsigned int gappiv    = 5;       /* vert inner gap between windows */
+static const unsigned int gappoh    = 5;       /* horiz outer gap between windows and screen edge */
+static const unsigned int gappov    = 5;       /* vert outer gap between windows and screen edge */
 static const int smartgaps          = 0;        /* 1 means no outer gap when there is only one window */
 static const int showbar            = 1;        /* 0 means no bar */
 static const int topbar             = 1;        /* 0 means bottom bar */
 static const int viewontag          = 1;     /* Switch view on tag switch */
-static const char *fonts[]          = { "monospace:size=10" };
-static const char dmenufont[]       = "monospace:size=10";
+static const char *fonts[]          = { "FiraCode Nerd Font:size=10" };
+static const char dmenufont[]       = "FiraCode Nerd Font:size=10";
 static const char col_gray1[]       = "#222222";
 static const char col_gray2[]       = "#444444";
 static const char col_gray3[]       = "#bbbbbb";
+static const char col_gray4[]       = "#ffffff";
+static const char col_cyan[]        = "#37474F";
+static const char col_border[]      = "#008000";
 static const unsigned int baralpha  = 0xd0;
 static const unsigned int borderalpha = OPAQUE;
-static const char col_gray4[]       = "#eeeeee";
-static const char col_cyan[]        = "#005577";
 static const char *colors[][3]      = {
 	/*               fg         bg         border   */
 	[SchemeNorm] = { col_gray3, col_gray1, col_gray2 },
-	[SchemeSel]  = { col_gray4, col_cyan,  col_cyan  },
-	[SchemeHid]  = { col_cyan,  col_gray1,  col_cyan  },
+	[SchemeSel]  = { col_gray4, col_cyan,  col_border  },
+	[SchemeHid]  = { col_cyan,  col_gray1, col_border  },
 };
 static const unsigned int alphas[][3]      = {
 	/*               fg      bg        border     */
 	[SchemeNorm] = { OPAQUE, baralpha, borderalpha },
 	[SchemeSel]  = { OPAQUE, baralpha, borderalpha },
-	[SchemeHid]  = { OPAQUE, baralpha, borderalpha },
 };
 
 /* tagging */
-static const char *tags[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+//static const char *tags[] = { "一", "二", "三", "四", "五", "六", "七", "八", "九" };
+static const char *tags[] = { "\uf120", "\uf7ae", "\uf121", "\uf001", "\uf718", "\uf04b", "\uf251", "\uf537", "\uf684" };
 
 static const Rule rules[] = {
 	/* xprop(1):
@@ -59,7 +61,7 @@ static const Layout layouts[] = {
 };
 
 /* key definitions */
-#define MODKEY Mod1Mask
+#define MODKEY Mod4Mask         /* 前缀键，Mod1Mask:Alt  Mod4Mask:Windows */
 #define TAGKEYS(KEY,TAG) \
 	{ MODKEY,                       KEY,      view,           {.ui = 1 << TAG} }, \
 	{ MODKEY|ControlMask,           KEY,      toggleview,     {.ui = 1 << TAG} }, \
@@ -68,27 +70,48 @@ static const Layout layouts[] = {
 
 /* helper for spawning shell commands in the pre dwm-5.0 fashion */
 #define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
+#define DWMCMD(script) SHCMD("exec \"${DWM_SCRIPT_DIR:-$HOME/.dwm}/manual/" script "\"")
 
 /* commands */
 static char dmenumon[2] = "0"; /* component of dmenucmd, manipulated in spawn() */
-static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", col_gray1, "-nf", col_gray3, "-sb", col_cyan, "-sf", col_gray4, NULL };
-static const char *termcmd[]  = { "st", NULL };
+static const char *dmenucmd[]      = { "rofi","-show","drun", NULL };
+static const char *termcmd[]       = { "st", NULL };
+static const char *sshcmd[]        = { "rofi","-show","ssh", NULL };
 
 static const char scratchpadname[] = "scratchpad";
 static const char *scratchpadcmd[] = { "st", "-t", scratchpadname, "-g", "120x34", NULL };
 
 static Key keys[] = {
 	/* modifier                     key        function        argument */
-	{ MODKEY,                       XK_p,      spawn,          {.v = dmenucmd } },
-	{ MODKEY|ShiftMask,             XK_Return, spawn,          {.v = termcmd } },
+	{ MODKEY,                       XK_p,      spawn,          {.v = dmenucmd } },      /* 启动器 */
+	{ MODKEY|ControlMask,           XK_p,      spawn,          {.v = sshcmd } },        /* ssh */
+	{ MODKEY|ShiftMask,             XK_Return, spawn,          {.v = termcmd } },       /* 终端 */
 	{ MODKEY,                       XK_grave,  togglescratch,  {.v = scratchpadcmd } }, /* 打开浮动终端*/
-	{ MODKEY,                       XK_b,      togglebar,      {0} },
-	{ MODKEY,			            XK_j,      focusstackvis,  {.i = +1 } },			/* 窗口循环选择*/
-	{ MODKEY,                       XK_k,      focusstackvis,  {.i = -1 } },
-	{ MODKEY|ShiftMask,                       XK_j,      focusstackhid,  {.i = +1 } },			/* 窗口循环选择（包含被隐藏窗口）*/
-	{ MODKEY|ShiftMask,                       XK_k,      focusstackhid,  {.i = -1 } },
-	{ MODKEY|ControlMask|ShiftMask,             XK_j,      rotatestack,    {.i = +1 } },			/* 窗口循环旋转 */
-	{ MODKEY|ControlMask|ShiftMask,             XK_k,      rotatestack,    {.i = -1 } },
+	{ MODKEY,                       XK_b,      togglebar,      {0} },					/* 隐藏/显示bar */
+	{ MODKEY|ShiftMask,             XK_l,      rotatestack,    {.i = +1 } },			/* 窗口循环旋转 */
+	{ MODKEY|ShiftMask,             XK_h,      rotatestack,    {.i = -1 } },
+	{ MODKEY,			            XK_l,      focusstackvis,  {.i = +1 } },			/* 窗口循环选择*/
+	{ MODKEY,                       XK_h,      focusstackvis,  {.i = -1 } },
+	{ MODKEY,                       XK_k,      focusstackhid,  {.i = +1 } },			/* 窗口循环选择（包含被隐藏窗口）*/
+	{ MODKEY,                       XK_j,      focusstackhid,  {.i = -1 } },
+	{ MODKEY|ShiftMask,             XK_equal,  incnmaster,     {.i = +1 } },			/* + ,增加主区域窗口数量*/
+	{ MODKEY,                       XK_minus,  incnmaster,     {.i = -1 } },			/* - ,减少主区域窗口数量*/
+	{ MODKEY|ControlMask,           XK_h,      setmfact,       {.f = -0.05} },          /* 增加主区域大小 */
+	{ MODKEY|ControlMask,           XK_l,      setmfact,       {.f = +0.05} },
+
+	{ 0,            XF86XK_AudioLowerVolume,   spawn,          DWMCMD("vol-down.sh") },       /* 音量和屏幕亮度 */
+	{ 0,            XF86XK_AudioMute,          spawn,          DWMCMD("vol-toggle.sh") },
+	{ 0,            XF86XK_AudioRaiseVolume,   spawn,          DWMCMD("vol-up.sh") },
+	{ 0,		    XF86XK_MonBrightnessDown,  spawn,          DWMCMD("light-down.sh") },
+	{ 0,		    XF86XK_MonBrightnessUp,    spawn,          DWMCMD("light-up.sh") },
+	{ MODKEY,                       XK_F1,     spawn,          DWMCMD("vol-toggle.sh") },
+	{ MODKEY,                       XK_F2,     spawn,          DWMCMD("vol-down.sh") },
+	{ MODKEY,				        XK_F3,     spawn,          DWMCMD("vol-up.sh") },
+	{ MODKEY,				        XK_F11,    spawn,          DWMCMD("light-down.sh") },
+	{ MODKEY,				        XK_F12,    spawn,          DWMCMD("light-up.sh") },
+	{ MODKEY|ControlMask,           XK_a,      spawn,          DWMCMD("screenshot.sh") }, /* 截图 */
+	{ ControlMask,                  XK_t,      spawn,          DWMCMD("trayer.sh") },     /* 系统托盘 */
+	{ MODKEY|ControlMask,           XK_Delete, spawn,          DWMCMD("display-off.sh") },    /* 息屏 */
 
 	/*
 	{ MODKEY|Mod4Mask,              XK_h,      incrgaps,       {.i = +1 } },
@@ -108,24 +131,20 @@ static Key keys[] = {
 	{ MODKEY|ShiftMask,             XK_y,      incrovgaps,     {.i = +1 } },
 	{ MODKEY|ShiftMask,             XK_o,      incrovgaps,     {.i = -1 } },
 	*/
-	{ MODKEY,                       XK_i,      incnmaster,     {.i = +1 } },
-	{ MODKEY,                       XK_d,      incnmaster,     {.i = -1 } },
-	{ MODKEY,                       XK_h,      setmfact,       {.f = -0.05} },
-	{ MODKEY,                       XK_l,      setmfact,       {.f = +0.05} },
-	{ MODKEY,                       XK_Return, zoom,           {0} },
-	{ MODKEY,                       XK_Tab,    view,           {0} },
-	{ MODKEY|ShiftMask,             XK_c,      killclient,     {0} },
-	{ MODKEY,                       XK_t,      setlayout,      {.v = &layouts[0]} },
-	{ MODKEY,                       XK_f,      setlayout,      {.v = &layouts[1]} },
-	{ MODKEY,                       XK_m,      setlayout,      {.v = &layouts[2]} },
+	{ MODKEY,                       XK_Return, zoom,           {0} },					/* 所选窗口在主区域和堆栈间切换 */
+	{ MODKEY,                       XK_Tab,    view,           {0} },                   /* tag切换*/
+	{ MODKEY|ShiftMask,             XK_c,      killclient,     {0} },                   /* 关闭程序 */
+	{ MODKEY,                       XK_t,      setlayout,      {.v = &layouts[0]} },    /* 平铺模式 */
+	{ MODKEY,                       XK_f,      setlayout,      {.v = &layouts[1]} },	/* 浮动模式 alt+mouseleft移动窗口 alt+mouseright调整窗口大小 */
+	{ MODKEY,                       XK_m,      setlayout,      {.v = &layouts[2]} },    /* 全屏模式 */
 	{ MODKEY|ShiftMask,             XK_f,      fullscreen,     {0} },
-	{ MODKEY,                       XK_space,  setlayout,      {0} },
-	{ MODKEY|ShiftMask,             XK_space,  togglefloating, {0} },
-	{ MODKEY,                       XK_0,      view,           {.ui = ~0 } },
+	{ MODKEY,                       XK_space,  setlayout,      {0} },					/* 所选窗口置顶 */
+	{ MODKEY|ShiftMask,             XK_space,  togglefloating, {0} },					/* 所选窗口浮动 */
+	{ MODKEY,                       XK_0,      view,           {.ui = ~0 } },           /* 所有窗口集中显示 */
 	{ MODKEY|ShiftMask,             XK_0,      tag,            {.ui = ~0 } },
-	{ MODKEY,                       XK_comma,  focusmon,       {.i = -1 } },
+	{ MODKEY,                       XK_comma,  focusmon,       {.i = -1 } },			/* alt + . 主副屏幕间移动焦点 */
 	{ MODKEY,                       XK_period, focusmon,       {.i = +1 } },
-	{ MODKEY|ShiftMask,             XK_comma,  tagmon,         {.i = -1 } },
+	{ MODKEY|ShiftMask,             XK_comma,  tagmon,         {.i = -1 } },            /* alt + > 主副屏幕间移动窗口 */
 	{ MODKEY|ShiftMask,             XK_period, tagmon,         {.i = +1 } },
 	{ MODKEY|ShiftMask,             XK_s,      show,           {0} },                   /* 设置当前窗口为显示状态 */
 	{ MODKEY,                       XK_s,      hide,           {0} },					/* 设置当前窗口为隐藏状态 */
@@ -138,7 +157,7 @@ static Key keys[] = {
 	TAGKEYS(                        XK_7,                      6)
 	TAGKEYS(                        XK_8,                      7)
 	TAGKEYS(                        XK_9,                      8)
-	{ MODKEY|ShiftMask,             XK_q,      quit,           {0} },
+	{ MODKEY|ShiftMask,             XK_q,      quit,           {0} },                    /* 退出dwm */
 };
 
 /* button definitions */

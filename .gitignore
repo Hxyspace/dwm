@@ -1,0 +1,8 @@
+dwm
+*.o
+*.orig
+*.rej
+compile_commands.json
+.cache/
+config.h
+.dwm/local.sh
