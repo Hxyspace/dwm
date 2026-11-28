@@ -204,6 +204,7 @@ static void monocle(Monitor *m);
 static void motionnotify(XEvent *e);
 static void movemouse(const Arg *arg);
 static Client *nexttiled(Client *c);
+static unsigned int occupiedtags(Monitor *m);
 static void pop(Client *c);
 static void propertynotify(XEvent *e);
 static void quit(const Arg *arg);
@@ -479,7 +480,7 @@ attachstack(Client *c)
 void
 buttonpress(XEvent *e)
 {
-	unsigned int i, x, click;
+	unsigned int i, x, click, visible;
 	Arg arg = {0};
 	Client *c;
 	Monitor *m;
@@ -494,10 +495,14 @@ buttonpress(XEvent *e)
 	}
 	if (ev->window == selmon->barwin) {
 		m = selmon;
-		i = x = 0;
-		do
+		visible = occupiedtags(m) | m->tagset[m->seltags];
+		for (i = x = 0; i < LENGTH(tags); i++) {
+			if (!(visible & (1U << i)))
+				continue;
 			x += TEXTW(tags[i]);
-		while (ev->x >= x && ++i < LENGTH(tags));
+			if (ev->x < x)
+				break;
+		}
 		if (i < LENGTH(tags)) {
 			click = ClkTagBar;
 			arg.ui = 1U << i;
@@ -799,9 +804,7 @@ void
 drawbar(Monitor *m)
 {
 	int x, w, tw = 0, task = 0, scm;
-	int boxs = drw->fonts->h / 9;
-	int boxw = drw->fonts->h / 6 + 2;
-	unsigned int i, occ = 0, urg = 0;
+	unsigned int i, visible, urg = 0;
 	Client *c;
 
 	if (!m->showbar)
@@ -818,19 +821,17 @@ drawbar(Monitor *m)
 	for (c = m->clients; c; c = c->next) {
 		if (ISVISIBLE(c))
 			m->bt++;
-		occ |= c->tags;
 		if (c->isurgent)
 			urg |= c->tags;
 	}
 	x = 0;
+	visible = occupiedtags(m) | m->tagset[m->seltags];
 	for (i = 0; i < LENGTH(tags); i++) {
+		if (!(visible & (1U << i)))
+			continue;
 		w = TEXTW(tags[i]);
 		drw_setscheme(drw, scheme[m->tagset[m->seltags] & 1U << i ? SchemeSel : SchemeNorm]);
 		drw_text(drw, x, 0, w, bh, lrpad / 2, tags[i], urg & 1U << i);
-		if (occ & 1U << i)
-			drw_rect(drw, x + boxs, boxs, boxw, boxw,
-				m == selmon && selmon->sel && selmon->sel->tags & 1U << i,
-				urg & 1U << i);
 		x += w;
 	}
 	w = TEXTW(m->ltsymbol);
@@ -1407,6 +1408,18 @@ nexttiled(Client *c)
 {
 	for (; c && (c->isfloating || !ISVISIBLE(c) || HIDDEN(c)); c = c->next);
 	return c;
+}
+
+unsigned int
+occupiedtags(Monitor *m)
+{
+	unsigned int occ = 0;
+	Client *c;
+
+	for (c = m->clients; c; c = c->next)
+		if ((c->tags & TAGMASK) != TAGMASK)
+			occ |= c->tags;
+	return occ;
 }
 
 void
