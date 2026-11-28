@@ -172,6 +172,8 @@ static void detachstack(Client *c);
 static Monitor *dirtomon(int dir);
 static void drawbar(Monitor *m);
 static void drawbars(void);
+static void enqueue(Client *c);
+static void enqueuestack(Client *c);
 static void enternotify(XEvent *e);
 static void expose(XEvent *e);
 static void focus(Client *c);
@@ -202,6 +204,7 @@ static void resize(Client *c, int x, int y, int w, int h, int interact);
 static void resizeclient(Client *c, int x, int y, int w, int h);
 static void resizemouse(const Arg *arg);
 static void restack(Monitor *m);
+static void rotatestack(const Arg *arg);
 static void run(void);
 static void scan(void);
 static int sendevent(Client *c, Atom proto);
@@ -820,6 +823,26 @@ drawbars(void)
 
 	for (m = mons; m; m = m->next)
 		drawbar(m);
+}
+
+void
+enqueue(Client *c)
+{
+	Client **last;
+
+	for (last = &c->mon->clients; *last; last = &(*last)->next);
+	c->next = NULL;
+	*last = c;
+}
+
+void
+enqueuestack(Client *c)
+{
+	Client **last;
+
+	for (last = &c->mon->stack; *last; last = &(*last)->snext);
+	c->snext = NULL;
+	*last = c;
 }
 
 void
@@ -1461,6 +1484,32 @@ restack(Monitor *m)
 	}
 	XSync(dpy, False);
 	while (XCheckMaskEvent(dpy, EnterWindowMask, &ev));
+}
+
+void
+rotatestack(const Arg *arg)
+{
+	Client *c, *next, *selected = selmon->sel;
+
+	c = nexttiled(selmon->clients);
+	if (!selected || !c || !nexttiled(c->next))
+		return;
+
+	if (arg->i > 0)
+		while ((next = nexttiled(c->next)))
+			c = next;
+	detach(c);
+	detachstack(c);
+	if (arg->i > 0) {
+		attach(c);
+		attachstack(c);
+	} else {
+		enqueue(c);
+		enqueuestack(c);
+	}
+	arrange(selmon);
+	focus(selected);
+	restack(selmon);
 }
 
 void
