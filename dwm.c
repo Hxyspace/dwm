@@ -204,6 +204,7 @@ static void sendmon(Client *c, Monitor *m);
 static void setclientstate(Client *c, long state);
 static void setfocus(Client *c);
 static void setfullscreen(Client *c, int fullscreen);
+static void fullscreen(const Arg *arg);
 static void setlayout(const Arg *arg);
 static void setmfact(const Arg *arg);
 static void setup(void);
@@ -288,6 +289,9 @@ struct Pertag {
 	unsigned int sellts[LENGTH(tags) + 1]; /* selected layouts */
 	const Layout *ltidxs[LENGTH(tags) + 1][2]; /* matrix of tags and layouts indexes  */
 	int showbars[LENGTH(tags) + 1]; /* display bar for the current tag */
+	const Layout *fullscreenlayouts[LENGTH(tags) + 1][2];
+	unsigned int fullscreensellts[LENGTH(tags) + 1];
+	int fullscreenshowbars[LENGTH(tags) + 1];
 };
 
 /* compile-time check if all tags fit into an unsigned int bit array. */
@@ -1557,6 +1561,32 @@ setfullscreen(Client *c, int fullscreen)
 		c->h = c->oldh;
 		resizeclient(c, c->x, c->y, c->w, c->h);
 		arrange(c->mon);
+	}
+}
+
+void
+fullscreen(const Arg *arg)
+{
+	Pertag *p = selmon->pertag;
+	unsigned int tag = p->curtag;
+	const Layout **saved = p->fullscreenlayouts[tag];
+
+	if (!saved[0]) {
+		saved[0] = selmon->lt[0];
+		saved[1] = selmon->lt[1];
+		p->fullscreensellts[tag] = selmon->sellt;
+		p->fullscreenshowbars[tag] = selmon->showbar;
+		setlayout(&(Arg){ .v = &layouts[2] });
+		if (selmon->showbar)
+			togglebar(NULL);
+	} else {
+		p->ltidxs[tag][0] = saved[0];
+		p->ltidxs[tag][1] = saved[1];
+		p->sellts[tag] = p->fullscreensellts[tag];
+		p->showbars[tag] = p->fullscreenshowbars[tag];
+		saved[0] = NULL;
+		applytagsettings(selmon);
+		arrange(selmon);
 	}
 }
 
