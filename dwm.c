@@ -29,6 +29,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <X11/cursorfont.h>
 #include <X11/keysym.h>
@@ -45,6 +46,8 @@
 #include "util.h"
 
 /* macros */
+#define AUTOSTARTBLOCKSH        "autostart_blocking.sh"
+#define AUTOSTARTSH             "autostart.sh"
 #define BUTTONMASK              (ButtonPressMask|ButtonReleaseMask)
 #define CLEANMASK(mask)         (mask & ~(numlockmask|LockMask) & (ShiftMask|ControlMask|Mod1Mask|Mod2Mask|Mod3Mask|Mod4Mask|Mod5Mask))
 #define INTERSECT(x,y,w,h,m)    (MAX(0, MIN((x)+(w),(m)->wx+(m)->ww) - MAX((x),(m)->wx)) \
@@ -215,6 +218,7 @@ static void resizemouse(const Arg *arg);
 static void restack(Monitor *m);
 static void rotatestack(const Arg *arg);
 static void run(void);
+static void runautostart(void);
 static void scan(void);
 static int sendevent(Client *c, Atom proto);
 static void sendmon(Client *c, Monitor *m);
@@ -264,6 +268,8 @@ static void zoom(const Arg *arg);
 
 /* variables */
 static const char broken[] = "broken";
+static const char dwmdir[] = "dwm";
+static const char localshare[] = ".local/share";
 static char stext[256];
 static int screen;
 static int sw, sh;           /* X display screen geometry width, height */
@@ -1655,6 +1661,72 @@ run(void)
 			handler[ev.type](&ev); /* call handler */
 }
 
+static void
+runautostartscript(const char *path, int blocking)
+{
+	struct sigaction dfl = { .sa_handler = SIG_DFL }, previous;
+	pid_t pid;
+
+	if (access(path, X_OK) != 0)
+		return;
+	sigemptyset(&dfl.sa_mask);
+	/* The window manager normally auto-reaps children. */
+	if (blocking && sigaction(SIGCHLD, &dfl, &previous) < 0)
+		return;
+	if ((pid = fork()) == 0) {
+		close(ConnectionNumber(dpy));
+		sigaction(SIGCHLD, &dfl, NULL);
+		execl(path, path, (char *)NULL);
+		perror(path);
+		_exit(127);
+	}
+	if (pid < 0)
+		perror("dwm: fork autostart");
+	if (blocking) {
+		if (pid > 0)
+			while (waitpid(pid, NULL, 0) < 0 && errno == EINTR);
+		sigaction(SIGCHLD, &previous, NULL);
+	}
+}
+
+void
+runautostart(void)
+{
+
+	const char *home = getenv("HOME");
+	const char *xdg = getenv("XDG_DATA_HOME");
+	char *dir, *path;
+	size_t len;
+	struct stat st;
+
+	if (xdg && *xdg) {
+		len = strlen(xdg) + sizeof dwmdir + 1;
+		dir = ecalloc(1, len);
+		snprintf(dir, len, "%s/%s", xdg, dwmdir);
+	} else if (home && *home) {
+		len = strlen(home) + sizeof localshare + sizeof dwmdir + 1;
+		dir = ecalloc(1, len);
+		snprintf(dir, len, "%s/%s/%s", home, localshare, dwmdir);
+	} else {
+		return;
+	}
+
+	if ((stat(dir, &st) < 0 || !S_ISDIR(st.st_mode)) && home && *home) {
+		free(dir);
+		len = strlen(home) + sizeof dwmdir + 2;
+		dir = ecalloc(1, len);
+		snprintf(dir, len, "%s/.%s", home, dwmdir);
+	}
+	len = strlen(dir) + 1 + MAX(sizeof AUTOSTARTBLOCKSH, sizeof AUTOSTARTSH);
+	path = ecalloc(1, len);
+	snprintf(path, len, "%s/" AUTOSTARTBLOCKSH, dir);
+	runautostartscript(path, 1);
+	snprintf(path, len, "%s/" AUTOSTARTSH, dir);
+	runautostartscript(path, 0);
+	free(path);
+	free(dir);
+}
+
 void
 scan(void)
 {
@@ -2591,6 +2663,7 @@ main(int argc, char *argv[])
 		die("pledge");
 #endif /* __OpenBSD__ */
 	scan();
+	runautostart();
 	run();
 	cleanup();
 	XCloseDisplay(dpy);
