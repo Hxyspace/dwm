@@ -1,3 +1,5 @@
 #!/bin/bash
-xrandr --output HDMI1 --off
-feh --no-fehbg --bg-fill --randomize '/home/yuan/picture/background/'
+
+wallpaper_dir=${DWM_WALLPAPER_DIR:-"$HOME/picture/background"}
+[ -d "$wallpaper_dir" ] && command -v feh >/dev/null 2>&1 || exit 0
+feh --no-fehbg --bg-fill --randomize "$wallpaper_dir"

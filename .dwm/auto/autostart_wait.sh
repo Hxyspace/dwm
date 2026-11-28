@@ -2,8 +2,10 @@
 
 sleep 10
 
-#oneko
-oneko &
+if command -v oneko >/dev/null 2>&1; then
+    oneko &
+fi
 
-#touchpad
-/home/yuan/.dwm/auto/touchpad.sh
+if [ "${DWM_DISABLE_TOUCHPAD:-0}" = 1 ]; then
+    "$(dirname -- "$0")/touchpad.sh"
+fi

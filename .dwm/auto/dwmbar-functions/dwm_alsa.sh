@@ -1,38 +1,37 @@
 #!/bin/sh
 
-# A dwm_bar function to show the master volume of ALSA
+# A dwm_bar function to show the volume of the default output.
 # Joe Standring <git@joestandring.com>
 # GNU GPLv3
 
-# Dependencies: alsa-utils
+# Dependencies: libpulse (pactl), falls back to alsa-utils
+
+# Nerd font icons written as UTF-8 octal so editors cannot drop them:
+# U+FCCC mute  U+F026 low  U+F027 medium  U+F028 high
+ICON_MUTE=$(printf '\357\263\214')
+ICON_LOW=$(printf '\357\200\246')
+ICON_MED=$(printf '\357\200\247')
+ICON_HIGH=$(printf '\357\200\250')
 
 dwm_alsa () {
-    VOL=$(amixer get Master | tail -n1 | sed -r "s/.*\[(.*)%\].*/\1/")
-	VOLstatus=$(amixer get Master | tail -n1 | cut -d[ -f4 | cut -d] -f1)
-    printf "%s" "$SEP1"
-    if [ "$IDENTIFIER" = "unicode" ]; then
-        if [ "$VOLstatus" == "off" ]; then
-            printf "ﳌ %s%%" "$VOL"
-        elif [ "$VOL" -ge 0 ] && [ "$VOL" -le 25 ]; then
-            printf " %s%%" "$VOL"
-        elif [ "$VOL" -gt 25 ] && [ "$VOL" -le 50 ]; then
-            printf " %s%%" "$VOL"
-        elif [ "$VOL" -gt 50 ] && [ "$VOL" -le 85 ]; then
-            printf "墳 %s%%" "$VOL"
-        else
-            printf " %s%%" "$VOL"
-        fi
+    if command -v pactl >/dev/null 2>&1; then
+        VOL=$(pactl get-sink-volume @DEFAULT_SINK@ | grep -o '[0-9]*%' | head -n1 | tr -d %)
+        MUTE=$(pactl get-sink-mute @DEFAULT_SINK@ | awk '{print $2}')
     else
-        if [ "$VOL" -eq 0 ]; then
-            printf "MUTE"
-        elif [ "$VOL" -gt 0 ] && [ "$VOL" -le 33 ]; then
-            printf "VOL %s%%" "$VOL"
-        elif [ "$VOL" -gt 33 ] && [ "$VOL" -le 66 ]; then
-            printf "VOL %s%%" "$VOL"
-        else
-            printf "VOL %s%%" "$VOL"
-        fi
+        VOL=$(amixer get Master | tail -n1 | sed -r 's/.*\[(.*)%\].*/\1/')
+        if amixer get Master | tail -n1 | grep -q '\[off\]'; then MUTE=yes; else MUTE=no; fi
+    fi
+    [ -n "$VOL" ] || VOL=0
+
+    printf "%s" "$SEP1"
+    if [ "$MUTE" = "yes" ]; then
+        printf "%s %s%%" "$ICON_MUTE" "$VOL"
+    elif [ "$VOL" -le 25 ]; then
+        printf "%s %s%%" "$ICON_LOW" "$VOL"
+    elif [ "$VOL" -le 50 ]; then
+        printf "%s %s%%" "$ICON_MED" "$VOL"
+    else
+        printf "%s %s%%" "$ICON_HIGH" "$VOL"
     fi
     printf "%s\n" "$SEP2"
 }
-

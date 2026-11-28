@@ -70,20 +70,13 @@ static const Layout layouts[] = {
 
 /* helper for spawning shell commands in the pre dwm-5.0 fashion */
 #define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
+#define DWMCMD(script) SHCMD("exec \"${DWM_SCRIPT_DIR:-$HOME/.dwm}/manual/" script "\"")
 
 /* commands */
 static char dmenumon[2] = "0"; /* component of dmenucmd, manipulated in spawn() */
 static const char *dmenucmd[]      = { "rofi","-show","drun", NULL };
 static const char *termcmd[]       = { "st", NULL };
 static const char *sshcmd[]        = { "rofi","-show","ssh", NULL };
-static const char *upvol[]         = { "/home/yuan/.dwm/manual/vol-up.sh",  NULL };
-static const char *downvol[]       = { "/home/yuan/.dwm/manual/vol-down.sh",  NULL };
-static const char *mutevol[]       = { "/home/yuan/.dwm/manual/vol-toggle.sh",  NULL };
-static const char *uplight[]       = { "/home/yuan/.dwm/manual/light-up.sh",  NULL };
-static const char *downlight[]     = { "/home/yuan/.dwm/manual/light-down.sh",  NULL };
-static const char *screenshotcmd[] = { "/home/yuan/.dwm/manual/screenshot.sh", NULL };
-static const char *trayercmd[]     = { "/home/yuan/.dwm/manual/trayer.sh", NULL };
-static const char *offdisplay[]    = { "/home/yuan/.dwm/manual/display-off.sh", NULL };
 
 static const char scratchpadname[] = "scratchpad";
 static const char *scratchpadcmd[] = { "st", "-t", scratchpadname, "-g", "120x34", NULL };
@@ -106,19 +99,19 @@ static Key keys[] = {
 	{ MODKEY|ControlMask,           XK_h,      setmfact,       {.f = -0.05} },          /* 增加主区域大小 */
 	{ MODKEY|ControlMask,           XK_l,      setmfact,       {.f = +0.05} },
 
-	{ 0,            XF86XK_AudioLowerVolume,   spawn,          {.v = downvol } },       /* 音量和屏幕亮度 */
-	{ 0,            XF86XK_AudioMute,          spawn,          {.v = mutevol } },
-	{ 0,            XF86XK_AudioRaiseVolume,   spawn,          {.v = upvol   } },
-	{ 0,		    XF86XK_MonBrightnessDown,  spawn,          {.v = downlight  } },
-	{ 0,		    XF86XK_MonBrightnessUp,    spawn,          {.v = uplight    } },
-	{ MODKEY,                       XK_F1,     spawn,          {.v = mutevol } },
-	{ MODKEY,                       XK_F2,     spawn,          {.v = downvol } },
-	{ MODKEY,				        XK_F3,     spawn,          {.v = upvol   } },
-	{ MODKEY,				        XK_F11,    spawn,          {.v = downlight  } },
-	{ MODKEY,				        XK_F12,    spawn,          {.v = uplight    } },
-	{ MODKEY|ControlMask,           XK_a,      spawn,          {.v = screenshotcmd } }, /* 截图 */
-	{ ControlMask,                  XK_t,      spawn,          {.v = trayercmd } },     /* 系统托盘 */
-	{ MODKEY|ControlMask,           XK_Delete, spawn,          {.v = offdisplay } },    /* 息屏 */
+	{ 0,            XF86XK_AudioLowerVolume,   spawn,          DWMCMD("vol-down.sh") },       /* 音量和屏幕亮度 */
+	{ 0,            XF86XK_AudioMute,          spawn,          DWMCMD("vol-toggle.sh") },
+	{ 0,            XF86XK_AudioRaiseVolume,   spawn,          DWMCMD("vol-up.sh") },
+	{ 0,		    XF86XK_MonBrightnessDown,  spawn,          DWMCMD("light-down.sh") },
+	{ 0,		    XF86XK_MonBrightnessUp,    spawn,          DWMCMD("light-up.sh") },
+	{ MODKEY,                       XK_F1,     spawn,          DWMCMD("vol-toggle.sh") },
+	{ MODKEY,                       XK_F2,     spawn,          DWMCMD("vol-down.sh") },
+	{ MODKEY,				        XK_F3,     spawn,          DWMCMD("vol-up.sh") },
+	{ MODKEY,				        XK_F11,    spawn,          DWMCMD("light-down.sh") },
+	{ MODKEY,				        XK_F12,    spawn,          DWMCMD("light-up.sh") },
+	{ MODKEY|ControlMask,           XK_a,      spawn,          DWMCMD("screenshot.sh") }, /* 截图 */
+	{ ControlMask,                  XK_t,      spawn,          DWMCMD("trayer.sh") },     /* 系统托盘 */
+	{ MODKEY|ControlMask,           XK_Delete, spawn,          DWMCMD("display-off.sh") },    /* 息屏 */
 
 	/*
 	{ MODKEY|Mod4Mask,              XK_h,      incrgaps,       {.i = +1 } },

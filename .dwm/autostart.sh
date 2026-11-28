@@ -1,16 +1,17 @@
 #!/bin/bash
 
-#bg
-/home/yuan/.dwm/auto/changeBg.sh &
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
 
-#status
-/home/yuan/.dwm/auto/dwm-status.sh &
+# Load machine settings before launching any child processes.
+if [ -r "$script_dir/local.sh" ]; then
+    . "$script_dir/local.sh"
+fi
+export DWM_WALLPAPER_DIR DWM_DISABLE_TOUCHPAD
 
-#picom
+"$script_dir/auto/changeBg.sh" &
+"$script_dir/auto/dwm-status.sh" &
+
 picom -b
-
-#fcitx
 fcitx &
 
-#delay launch
-/home/yuan/.dwm/auto/autostart_wait.sh &
+"$script_dir/auto/autostart_wait.sh" &

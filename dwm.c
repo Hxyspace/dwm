@@ -46,6 +46,8 @@
 #include "util.h"
 
 /* macros */
+#define AUTOSTARTBLOCKSH        "autostart_blocking.sh"
+#define AUTOSTARTSH             "autostart.sh"
 #define BUTTONMASK              (ButtonPressMask|ButtonReleaseMask)
 #define CLEANMASK(mask)         (mask & ~(numlockmask|LockMask) & (ShiftMask|ControlMask|Mod1Mask|Mod2Mask|Mod3Mask|Mod4Mask|Mod5Mask))
 #define INTERSECT(x,y,w,h,m)    (MAX(0, MIN((x)+(w),(m)->wx+(m)->ww) - MAX((x),(m)->wx)) \
@@ -273,8 +275,6 @@ static void xinitvisual();
 static void zoom(const Arg *arg);
 
 /* variables */
-static const char autostartblocksh[] = "autostart_blocking.sh";
-static const char autostartsh[] = "autostart.sh";
 static const char broken[] = "broken";
 static const char dwmdir[] = "dwm";
 static const char localshare[] = ".local/share";
@@ -1656,6 +1656,7 @@ runautostart(void)
 	char *path;
 	char *xdgdatahome;
 	char *home;
+	size_t pathlen;
 	struct stat sb;
 
 	if ((home = getenv("HOME")) == NULL)
@@ -1695,7 +1696,7 @@ runautostart(void)
 			free(pathpfx);
 			return;
 		}
-   pathpfx = pathpfx_new;
+		pathpfx = pathpfx_new;
 
 		if (sprintf(pathpfx, "%s/.%s", home, dwmdir) <= 0) {
 			free(pathpfx);
@@ -1703,24 +1704,23 @@ runautostart(void)
 		}
 	}
 
-	/* try the blocking script first */
-	path = ecalloc(1, strlen(pathpfx) + strlen(autostartblocksh) + 2);
-	if (sprintf(path, "%s/%s", pathpfx, autostartblocksh) <= 0) {
-		free(path);
+	/* Use the same directory for autostart and manual key bindings. */
+	if (setenv("DWM_SCRIPT_DIR", pathpfx, 1) < 0) {
 		free(pathpfx);
+		return;
 	}
 
+	/* try the blocking script first */
+	pathlen = strlen(pathpfx) + 1 + MAX(sizeof AUTOSTARTBLOCKSH, sizeof AUTOSTARTSH);
+	path = ecalloc(1, pathlen);
+	snprintf(path, pathlen, "%s/" AUTOSTARTBLOCKSH, pathpfx);
 	if (access(path, X_OK) == 0)
-		system(path);
+		system("exec \"$DWM_SCRIPT_DIR/" AUTOSTARTBLOCKSH "\"");
 
 	/* now the non-blocking script */
-	if (sprintf(path, "%s/%s", pathpfx, autostartsh) <= 0) {
-		free(path);
-		free(pathpfx);
-	}
-
+	snprintf(path, pathlen, "%s/" AUTOSTARTSH, pathpfx);
 	if (access(path, X_OK) == 0)
-		system(strcat(path, " &"));
+		system("\"$DWM_SCRIPT_DIR/" AUTOSTARTSH "\" &");
 
 	free(pathpfx);
 	free(path);

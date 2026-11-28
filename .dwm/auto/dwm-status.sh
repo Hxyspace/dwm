@@ -65,74 +65,48 @@ print_temp(){
 	echo $(head -c 2 /sys/class/thermal/thermal_zone0/temp)C
 }
 
-#!/bin/bash
-
-get_time_until_charged() {
-
-	# parses acpitool's battery info for the remaining charge of all batteries and sums them up
-	sum_remaining_charge=$(acpitool -B | grep -E 'Remaining capacity' | awk '{print $4}' | grep -Eo "[0-9]+" | paste -sd+ | bc);
-
-	# finds the rate at which the batteries being drained at
-	present_rate=$(acpitool -B | grep -E 'Present rate' | awk '{print $4}' | grep -Eo "[0-9]+" | paste -sd+ | bc);
-
-	# divides current charge by the rate at which it's falling, then converts it into seconds for `date`
-	seconds=$(bc <<< "scale = 10; ($sum_remaining_charge / $present_rate) * 3600");
-
-	# prettifies the seconds into h:mm:ss format
-	pretty_time=$(date -u -d @${seconds} +%T);
-
-	echo $pretty_time;
-}
-
-get_battery_combined_percent() {
-
-	# get charge of all batteries, combine them
-	total_charge=$(expr $(acpi -b | awk '{print $4}' | grep -Eo "[0-9]+" | paste -sd+ | bc));
-
-	# get amount of batteries in the device
-	battery_number=$(acpi -b | wc -l);
-
-	percent=$(expr $total_charge / $battery_number);
-
-	echo $percent;
-}
-
-get_battery_charging_status() {
-
-	if $(acpi -b | grep --quiet Discharging) 
-	then
-		battery_p=$(get_battery_combined_percent);
-		case $battery_p in
-			[0-9]) echo "";;
-			[12]?) echo "";;
-			[34]?) echo "";;
-			[56]?) echo "";;
-			[79]?) echo "";;
-			100)   echo "";;
-		esac
-	else # acpi can give Unknown or Charging if charging, https://unix.stackexchange.com/questions/203741/lenovo-t440s-battery-status-unknown-but-charging
-		echo "";
-	fi
-}
-
-
-
 print_bat(){
-	acpi >/dev/null 2>&1 || echo "" && return
-	#onl="$(grep "on-line" <(acpi -V))"
-	#charge="$(awk '{ sum += $1 } END { print sum }' /sys/class/power_supply/BAT*/capacity)%"
-	#if test -z "$onl"
-	#then
-		## suspend when we close the lid
-		##systemctl --user stop inhibit-lid-sleep-on-battery.service
-		#echo -e "${charge}"
-	#else
-		## On mains! no need to suspend
-		##systemctl --user start inhibit-lid-sleep-on-battery.service
-		#echo -e "${charge}"
-	#fi
-	#echo "$(get_battery_charging_status) $(get_battery_combined_percent)%, $(get_time_until_charged )";
-	echo "$(get_battery_charging_status) $(get_battery_combined_percent)%";
+	local supply type scope present capacity status percent
+	local total=0 count=0 discharging=0 icon=
+
+	for supply in /sys/class/power_supply/*; do
+		if ! IFS= read -r type 2>/dev/null < "$supply/type" || [[ $type != Battery ]]; then
+			continue
+		fi
+		# Skip peripheral batteries and empty battery slots when reported.
+		if IFS= read -r scope 2>/dev/null < "$supply/scope" && [[ $scope == Device ]]; then
+			continue
+		fi
+		if IFS= read -r present 2>/dev/null < "$supply/present" && [[ $present == 0 ]]; then
+			continue
+		fi
+		if ! IFS= read -r capacity 2>/dev/null < "$supply/capacity" || [[ ! $capacity =~ ^(100|[0-9]{1,2})$ ]]; then
+			continue
+		fi
+		total=$((total + 10#$capacity))
+		count=$((count + 1))
+		if IFS= read -r status 2>/dev/null < "$supply/status" && [[ $status == Discharging ]]; then
+			discharging=1
+		fi
+	done
+
+	if (( count == 0 )); then
+		printf '%s\n' "$icon"
+		return
+	fi
+
+	percent=$((total / count))
+	if (( discharging )); then
+		case $percent in
+			[0-9]) icon= ;;
+			[12]?) icon= ;;
+			[34]?) icon= ;;
+			[56]?) icon= ;;
+			[789]?) icon= ;;
+			100) icon= ;;
+		esac
+	fi
+	printf '%s %s%%\n' "$icon" "$percent"
 }
 
 print_date(){
