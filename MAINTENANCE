@@ -1,0 +1,65 @@
+Maintaining the custom dwm branches
+===================================
+
+origin points to Hxyspace/dwm on GitHub. Configure the official remote in a
+fresh clone.
+
+    git remote add upstream https://git.suckless.org/dwm
+
+upstream-snapshots records one exact source tree per adopted upstream version.
+custom/6.8 starts at the official 6.8 snapshot. custom/6.2 reproduces the old
+custom tree from the inferred 6.2-era baseline, 61bb8b2. legacy/pre-upstream
+retains the original history, including 98b514d.
+
+Patch sources and configuration
+-------------------------------
+
+Each patch commit keeps its original download unchanged in patchs/, records
+its source in the commit message, and contains the changes needed to apply it.
+Apply pertag before the monocle fullscreen shortcut and alpha before
+Awesomebar. Apply vacant-tags after Awesomebar so drawing and clicks agree.
+
+Personal defaults and scripts follow the public patches. make copies
+config.def.h to config.h when it is absent. Move an existing config.h aside
+before building with new defaults. The status bar modules come from
+https://github.com/hollystandring/dwm-bar and carry their license in the module
+directory.
+
+Adopting a new release
+----------------------
+
+Choose the next stable tag from https://dwm.suckless.org/ and set the version
+variables in a clean worktree.
+
+    old_version=6.8
+    new_version=VERSION
+    git fetch origin upstream-snapshots
+    git fetch --no-tags upstream tag "$new_version"
+    old_snapshot=$(git merge-base "custom/$old_version" origin/upstream-snapshots)
+    upstream_commit=$(git rev-parse "refs/tags/$new_version^{commit}")
+    new_snapshot=$(git commit-tree "$upstream_commit^{tree}" \
+        -p origin/upstream-snapshots -m "Import upstream dwm $new_version" \
+        -m "Upstream-Repo: https://git.suckless.org/dwm
+    Upstream-Tag: $new_version
+    Upstream-Commit: $upstream_commit")
+    git diff --exit-code "$upstream_commit" "$new_snapshot" --
+    git switch -c "custom/$new_version" "custom/$old_version"
+    git rebase --onto "$new_snapshot" "$old_snapshot"
+
+Resolve conflicts in the relevant commits, then review and build the series.
+
+    git range-diff "$old_snapshot..custom/$old_version" "$new_snapshot..HEAD"
+    make clean
+    make
+    make dist
+
+Build again from the unpacked archive. In X11, check transparency, task tab
+clicks, hidden clients, vacant tags, per-tag layout, fullscreen restoration,
+scratchpad and the order of the autostart scripts.
+
+Publish the snapshot and version branch together, then set the new custom
+branch as the default in the GitHub repository settings.
+
+    git push --atomic --no-follow-tags origin \
+        "$new_snapshot:refs/heads/upstream-snapshots" \
+        "custom/$new_version:refs/heads/custom/$new_version"
