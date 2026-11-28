@@ -121,6 +121,10 @@ struct Monitor {
 	int by;               /* bar geometry */
 	int mx, my, mw, mh;   /* screen size */
 	int wx, wy, ww, wh;   /* window area  */
+	int gappih;           /* horizontal gap between windows */
+	int gappiv;           /* vertical gap between windows */
+	int gappoh;           /* horizontal outer gaps */
+	int gappov;           /* vertical outer gaps */
 	unsigned int seltags;
 	unsigned int sellt;
 	unsigned int tagset[2];
@@ -683,6 +687,10 @@ createmon(void)
 	m->nmaster = nmaster;
 	m->showbar = showbar;
 	m->topbar = topbar;
+	m->gappih = gappih;
+	m->gappiv = gappiv;
+	m->gappoh = gappoh;
+	m->gappov = gappov;
 	m->lt[0] = &layouts[0];
 	m->lt[1] = &layouts[1 % LENGTH(layouts)];
 	strncpy(m->ltsymbol, layouts[0].symbol, sizeof m->ltsymbol);
@@ -1590,6 +1598,7 @@ fullscreen(const Arg *arg)
 	}
 }
 
+
 void
 setlayout(const Arg *arg)
 {
@@ -1773,28 +1782,35 @@ tagmon(const Arg *arg)
 void
 tile(Monitor *m)
 {
-	unsigned int i, n, h, mw, my, ty;
+	unsigned int i, n, r;
+	int h, mw, my, ty, oh, ov;
 	Client *c;
 
 	for (n = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next), n++);
 	if (n == 0)
 		return;
 
+	oh = smartgaps && n == 1 ? 0 : m->gappoh;
+	ov = smartgaps && n == 1 ? 0 : m->gappov;
 	if (n > m->nmaster)
-		mw = m->nmaster ? m->ww * m->mfact : 0;
+		mw = m->nmaster ? (m->ww + m->gappiv) * m->mfact : 0;
 	else
-		mw = m->ww;
-	for (i = my = ty = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next), i++)
+		mw = m->ww - 2 * ov + m->gappiv;
+	for (i = 0, my = ty = oh, c = nexttiled(m->clients); c; c = nexttiled(c->next), i++)
 		if (i < m->nmaster) {
-			h = (m->wh - my) / (MIN(n, m->nmaster) - i);
-			resize(c, m->wx, m->wy + my, mw - (2*c->bw), h - (2*c->bw), 0);
-			if (my + HEIGHT(c) < m->wh)
-				my += HEIGHT(c);
+			r = MIN(n, m->nmaster) - i;
+			h = (m->wh - my - oh - m->gappih * ((int)r - 1)) / (int)r;
+			resize(c, m->wx + ov, m->wy + my,
+			       MAX(1, mw - 2 * c->bw - m->gappiv), MAX(1, h - 2 * c->bw), 0);
+			if (my + HEIGHT(c) + m->gappih < m->wh)
+				my += HEIGHT(c) + m->gappih;
 		} else {
-			h = (m->wh - ty) / (n - i);
-			resize(c, m->wx + mw, m->wy + ty, m->ww - mw - (2*c->bw), h - (2*c->bw), 0);
-			if (ty + HEIGHT(c) < m->wh)
-				ty += HEIGHT(c);
+			r = n - i;
+			h = (m->wh - ty - oh - m->gappih * ((int)r - 1)) / (int)r;
+			resize(c, m->wx + mw + ov, m->wy + ty,
+			       MAX(1, m->ww - mw - 2 * c->bw - 2 * ov), MAX(1, h - 2 * c->bw), 0);
+			if (ty + HEIGHT(c) + m->gappih < m->wh)
+				ty += HEIGHT(c) + m->gappih;
 		}
 }
 
