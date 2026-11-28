@@ -1717,13 +1717,15 @@ runautostart(void)
 		dir = ecalloc(1, len);
 		snprintf(dir, len, "%s/.%s", home, dwmdir);
 	}
-	len = strlen(dir) + 1 + MAX(sizeof AUTOSTARTBLOCKSH, sizeof AUTOSTARTSH);
-	path = ecalloc(1, len);
-	snprintf(path, len, "%s/" AUTOSTARTBLOCKSH, dir);
-	runautostartscript(path, 1);
-	snprintf(path, len, "%s/" AUTOSTARTSH, dir);
-	runautostartscript(path, 0);
-	free(path);
+	if (setenv("DWM_SCRIPT_DIR", dir, 1) == 0) {
+		len = strlen(dir) + 1 + MAX(sizeof AUTOSTARTBLOCKSH, sizeof AUTOSTARTSH);
+		path = ecalloc(1, len);
+		snprintf(path, len, "%s/" AUTOSTARTBLOCKSH, dir);
+		runautostartscript(path, 1);
+		snprintf(path, len, "%s/" AUTOSTARTSH, dir);
+		runautostartscript(path, 0);
+		free(path);
+	}
 	free(dir);
 }
 
@@ -2033,8 +2035,6 @@ spawn(const Arg *arg)
 {
 	struct sigaction sa;
 
-	if (arg->v == dmenucmd)
-		dmenumon[0] = '0' + selmon->num;
 	selmon->tagset[selmon->seltags] &= ~scratchtag;
 	if (fork() == 0) {
 		if (dpy)
